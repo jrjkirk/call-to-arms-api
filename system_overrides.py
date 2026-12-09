@@ -53,6 +53,9 @@ OVERRIDABLE_FIELDS = (
     "default_scenario",
     "allows_demo",
     "uses_standby",
+    # The system's own checkboxes (signup_flags.py): a club's list replaces the
+    # catalogue's whole, and the matcher reads the result.
+    "signup_flags",
 )
 # has_intro_prepass was here until the intro pre-pass was replaced. Nothing
 # reads the column on either table now: whether a system runs intro games

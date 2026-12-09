@@ -23,6 +23,7 @@ from sqlmodel import Session, SQLModel, select
 
 from database import active_player_id_for, posting_enabled, get_session, sibling_player_ids, name_with_mention, resolve_webhook_url, scoped, system_setting_slug, get_setting
 from models import Signup, Pairing, PublishState, Player, User, SystemConfig, ClubSystem, TableBookingConfig, Club, PlayerDiscordVerification, PlayerExperienceAdjustment
+import signup_flags
 import vibes
 import discord_guild
 from identity import discord_id_for_user
@@ -99,6 +100,8 @@ class SignupIn(SQLModel):
     standby_ok: bool = False
     scenario: Optional[str] = None
     can_demo: bool = False
+    # Keys of the system's own checkboxes this player ticked.
+    flags: list[str] = []
 
 
 class SwapIn(SQLModel):
@@ -880,6 +883,7 @@ def submit_signup(
     else:
         scenario = None
     can_demo = bool(body.can_demo) if config.allows_demo else False
+    flags = signup_flags.chosen(body.flags, config)
 
     eta = (body.eta or "").strip() or None
 
@@ -949,6 +953,7 @@ def submit_signup(
         su.tnt_ok = False
         su.scenario = scenario
         su.can_demo = can_demo
+        su.flags = flags
         db.add(su)
     else:
         su = Signup(
@@ -957,7 +962,7 @@ def submit_signup(
             faction=faction, points=points, eta=eta,
             experience=experience, vibe=vibe,
             standby_ok=bool(body.standby_ok) if config.uses_standby else False, tnt_ok=False,
-            scenario=scenario, can_demo=can_demo,
+            scenario=scenario, can_demo=can_demo, flags=flags,
             club_id=club_id,
         )
         db.add(su)

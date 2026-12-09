@@ -31,6 +31,7 @@ from sqlmodel import select
 from database import scoped
 from models import Pairing, PairingBlock, PairingConfig, Signup, SystemConfig
 from systems import resolved_faction_groups
+import signup_flags
 import vibes
 from signups import _effective_vibe_specs, _get_system_config
 from system_overrides import effective_system
@@ -456,6 +457,8 @@ def _pair_dist(
         + pconfig.weight_eta * eta_b
         + (pconfig.weight_scenario * scen_d if config.uses_scenarios else 0)
         + (pconfig.weight_points * dp if config.uses_points else 0)
+        # The system's own checkboxes: 0 for a system without any.
+        + signup_flags.mismatch_score(ms.row, other.row, config, pconfig)
     )
 
     return (format_pen, last_opp_pen, block_pen, intro_pen, score)

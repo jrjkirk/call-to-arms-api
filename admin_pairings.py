@@ -21,6 +21,7 @@ from database import scoped, posting_enabled, posting_key, POSTING_KINDS, system
 from models import Club, ClubSetting, ClubSystem, Mission, PairingBlock, Pairing, PairingConfig, Player, PublishState, Signup, SystemConfig, User
 from observability import capture
 from levels import announce_level_ups
+import signup_flags
 import call_to_arms_content as cta_content
 from pairings_engine import generate, _get_pairing_config, summarize_pairings
 from system_overrides import effective_system
@@ -1349,6 +1350,7 @@ def _pairing_config_row(cfg: PairingConfig) -> dict:
         "weight_points": cfg.weight_points,
         "recent_weeks": cfg.recent_weeks,
         "extended_weeks": cfg.extended_weeks,
+        "flag_weights": cfg.flag_weights or {},
     }
 
 
@@ -1381,6 +1383,10 @@ def get_pairing_config(
         "default_recent_weeks": config.recent_weeks,
         "default_extended_weeks": config.extended_weeks,
         **_pairing_config_row(cfg),
+        # One slider per checkbox the system offers, at the club's weight or
+        # the default.
+        "signup_flags": config.signup_flags or [],
+        "flag_weights": signup_flags.weights(config, cfg),
     }
 
 
@@ -1397,6 +1403,8 @@ class PairingConfigBody(BaseModel):
     # null = use the platform SystemConfig default window.
     recent_weeks: Optional[int] = None
     extended_weeks: Optional[int] = None
+    # {checkbox key: weight}; see signup_flags.py.
+    flag_weights: Optional[dict] = None
 
 
 @router.post("/pairing-config")
@@ -1421,9 +1429,13 @@ def save_pairing_config(
     if cfg is None:
         cfg = PairingConfig(club_id=user.club_id, system_id=config.id)
     for field in PairingConfigBody.model_fields:
-        if field == "system":
+        if field in ("system", "flag_weights"):
             continue
         setattr(cfg, field, getattr(body, field))
+    # Absent keeps what was saved, so a client without these sliders can't
+    # reset them.
+    if body.flag_weights is not None:
+        cfg.flag_weights = signup_flags.clean_weights(body.flag_weights)
     db.add(cfg)
     db.commit()
     return _pairing_config_row(cfg)

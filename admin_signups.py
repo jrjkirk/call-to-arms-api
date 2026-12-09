@@ -15,6 +15,7 @@ from database import name_with_mention, scoped
 from models import Player, Signup, User
 from observability import capture
 from system_overrides import effective_system
+import signup_flags
 import week_pairings
 from experience import summary as experience_summary
 from signups import (
@@ -56,6 +57,7 @@ def _signup_row(su: Signup) -> dict:
         "standby_ok": su.standby_ok,
         "scenario": su.scenario,
         "can_demo": su.can_demo,
+        "flags": su.flags or [],
     }
 
 
@@ -82,6 +84,7 @@ def _system_config(db: Session, club_id: int, system: str) -> dict:
         "show_scenario": config.uses_scenarios,
         "show_standby": config.uses_standby,
         "show_can_demo": config.allows_demo,
+        "signup_flags": config.signup_flags or [],
         "vibe_options": vibe_options,
         "vibe_fixed": vibe_options[0] if len(vibe_options) == 1 else None,
     }
@@ -119,6 +122,7 @@ class AdminSignupPatch(BaseModel):
     standby_ok: Optional[bool] = None
     scenario: Optional[str] = None
     can_demo: Optional[bool] = None
+    flags: Optional[list[str]] = None
 
 
 @router.patch("/signups/{signup_id}")
@@ -184,6 +188,9 @@ def admin_signup_patch(
     if "can_demo" in provided:
         su.can_demo = bool(body.can_demo) if (allows_demo and body.can_demo is not None) else False
 
+    if "flags" in provided:
+        su.flags = signup_flags.chosen(body.flags, config)
+
     db.add(su)
     db.commit()
     db.refresh(su)
@@ -202,6 +209,7 @@ class AdminSignupCreate(BaseModel):
     standby_ok: bool = False
     scenario: Optional[str] = None
     can_demo: bool = False
+    flags: list[str] = []
 
 
 @router.post("/signups", status_code=201)
@@ -290,6 +298,7 @@ def admin_signup_create(
         tnt_ok=False,
         scenario=scenario,
         can_demo=can_demo,
+        flags=signup_flags.chosen(body.flags, config),
         club_id=user.club_id,
     )
     db.add(su)

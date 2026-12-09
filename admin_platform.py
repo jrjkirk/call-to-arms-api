@@ -21,6 +21,7 @@ from auth import (
 from database import scoped, log_audit, club_app_url
 from identity import DISCORD, ProviderProfile, create_user_for_profile, display_name_for, find_user_for_profile
 from models import AdminRole, AppSetting, AuditLogEntry, Club, ClubRequest, ClubSystem, ClubWebhook, Player, PlatformBanner, PublishState, ScheduledJobRun, Signup, SystemConfig, UK_REGIONS, User
+import signup_flags
 import storage
 from observability import capture
 from systems import (
@@ -87,6 +88,8 @@ class SystemConfigCreateBody(BaseModel):
     # A new system sorts alphabetically unless told otherwise: most lists are
     # armies with no order of their own.
     faction_order: str = "alphabetical"
+    # The system's own signup checkboxes ([{key, label}]); see signup_flags.py.
+    signup_flags: Optional[list] = None
     active: bool = True
 
 
@@ -115,6 +118,8 @@ class SystemConfigEditBody(BaseModel):
     # None keeps the system's current order, so a client that predates the
     # setting can't reset it by saving.
     faction_order: Optional[str] = None
+    # None keeps the saved checkboxes, for the same reason; [] clears them.
+    signup_flags: Optional[list] = None
     active: bool = True
 
 
@@ -254,6 +259,7 @@ def create_platform_system(
     data["faction_list"], data["faction_groups"], data["icon_folder"] = _clean_ruleset(
         body.faction_list, body.faction_groups, body.icon_folder, data["faction_order"]
     )
+    data["signup_flags"] = signup_flags.clean(body.signup_flags)
     system = SystemConfig(**data)
     db.add(system)
     db.flush()
@@ -296,6 +302,10 @@ def edit_platform_system(
     data["faction_list"], data["faction_groups"], data["icon_folder"] = _clean_ruleset(
         body.faction_list, body.faction_groups, body.icon_folder, data["faction_order"]
     )
+    if body.signup_flags is None:
+        data.pop("signup_flags")
+    else:
+        data["signup_flags"] = signup_flags.clean(body.signup_flags)
     # logo_path / logo_url are not in the body and must not be touched here:
     # the logo is owned by its own upload endpoint, and a full-replace edit
     # that included them would wipe the artwork every time someone renamed a

@@ -96,6 +96,8 @@ class Signup(SQLModel, table=True):
     scenario: Optional[str] = None
     can_demo: bool = False
     club_id: Optional[int] = Field(default=None, foreign_key="clubs.id", index=True)
+    # Keys of the system's own checkboxes this player ticked (signup_flags.py).
+    flags: Optional[list] = Field(default=None, sa_column=Column(JSON))
 
 
 class Pairing(SQLModel, table=True):
@@ -346,6 +348,9 @@ class PairingConfig(SQLModel, table=True):
     # matters".
     recent_weeks: Optional[int] = None
     extended_weeks: Optional[int] = None
+    # {checkbox key: weight} for the system's own signup checkboxes; a key not
+    # here uses signup_flags.DEFAULT_WEIGHT.
+    flag_weights: Optional[dict] = Field(default=None, sa_column=Column(JSON))
 
 
 class User(SQLModel, table=True):
@@ -492,6 +497,10 @@ class SystemConfig(SQLModel, table=True):
     logo_path: Optional[str] = None
     logo_url: Optional[str] = None
 
+    # The system's own signup checkboxes, [{"key", "label"}]; see signup_flags.py.
+    # A club can replace them (ClubSystem.signup_flags).
+    signup_flags: Optional[list] = Field(default=None, sa_column=Column(JSON))
+
     active: bool = True
 
 
@@ -616,6 +625,7 @@ class ClubSystem(SQLModel, table=True):
     allows_demo: Optional[bool] = None
     uses_standby: Optional[bool] = None
     has_intro_prepass: Optional[bool] = None
+    signup_flags: Optional[list] = Field(default=None, sa_column=Column(JSON))
 
     # Per-club-system random mission pool (see the Mission table below).
     # missions_enabled off => the Call-to-Arms post keeps its pre-catalogue

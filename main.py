@@ -237,6 +237,8 @@ def _system_dict(r: SystemConfig, club_system=None, club_scoped: bool = False) -
         "default_scenario": eff.default_scenario,
         "allows_demo": eff.allows_demo,
         "uses_standby": eff.uses_standby,
+        # The system's own checkboxes ([{key, label}]), as this club runs it.
+        "signup_flags": eff.signup_flags or [],
         # Per-club reality when club context is available (does THIS club run
         # a league for this system — ClubSystem.league_enabled, the source of
         # truth since the modular-leagues work). If the call is club-scoped but

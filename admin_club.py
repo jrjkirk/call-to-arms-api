@@ -32,6 +32,7 @@ from signups import (
     _discord_gate_mode,
     _get_system_config,
 )
+import signup_flags
 import vibes
 
 from admin import (
@@ -734,6 +735,8 @@ def _clean_system_overrides(raw: dict, catalogue: SystemConfig, existing=None) -
             out[field] = names or None
         elif field == "default_scenario":
             out[field] = str(value).strip() or None
+        elif field == "signup_flags":
+            out[field] = signup_flags.clean(value)
         else:  # pragma: no cover - guarded by the unknown-key check above
             raise HTTPException(status_code=422, detail=f"Unhandled field {field}.")
 
